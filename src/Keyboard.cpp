@@ -16,6 +16,7 @@
 
 #include "pch.h"
 #include "Keyboard.h"
+#include "KeyClick.h"
 
 /*
  *   TK2000 Keyboard Matrix
@@ -83,9 +84,49 @@ void CKeyboard::reset() {
 	}
 	mCtrl = false;
 	mShift = false;
+	mPcShift = false;
+	noteChanges();
 	std::lock_guard<std::mutex> lock(mTypeMutex);
 	mTypeQueue.clear();
 	mTypeKeyDown = false;
+}
+
+/*************************************************************************************************/
+void CKeyboard::getKeysDown(byte matrix[8], bool& ctrl, bool& shift) const {
+	bool any = false;
+	for (int i = 0; i < 8; i++) {
+		matrix[i] = mMatrix[i];
+		any |= mMatrix[i] != 0;
+	}
+	ctrl = mCtrl;
+	// With a key down, the SHIFT the TK2000 reads; alone, the SHIFT the person holds
+	shift = any ? mShift : mPcShift;
+}
+
+/*************************************************************************************************/
+void CKeyboard::noteChanges() {
+	std::lock_guard<std::mutex> lock(mShownMutex);
+	byte matrix[8];
+	bool ctrl, shift;
+	getKeysDown(matrix, ctrl, shift);
+	for (int r = 0; r < 8; r++) {
+		const byte changed = matrix[r] ^ mShownMatrix[r];
+		for (int b = 0; b < 6; b++) {
+			if (changed & (1 << b)) {
+				// big keys: SPACE (row 2) and RETURN (row 7), both bit 0
+				CKeyClick::keyChange(matrix[r] & (1 << b), b == 0 && (r == 2 || r == 7));
+			}
+		}
+		mShownMatrix[r] = matrix[r];
+	}
+	if (ctrl != mShownCtrl) {
+		CKeyClick::keyChange(ctrl, true);
+	}
+	if (shift != mShownShift) {
+		CKeyClick::keyChange(shift, true);
+	}
+	mShownCtrl = ctrl;
+	mShownShift = shift;
 }
 
 /*************************************************************************************************/
@@ -121,6 +162,8 @@ void CKeyboard::update(const uint64_t cycles) {
 		e.state = SDL_RELEASED;
 		keyEvent(e);
 		mShift = false;
+		mPcShift = false;
+		noteChanges();
 		mTypeKeyDown = false;
 		mTypeNextCycle = cycles + k.waitCycles;
 		mTypeQueue.pop_front();
@@ -170,7 +213,14 @@ void CKeyboard::keyEvent(SDL_KeyboardEvent& e) {
 	if (e.repeat) {
 		return;
 	}
+	keyEventImpl(e);
+	noteChanges();
+}
+
+/*************************************************************************************************/
+void CKeyboard::keyEventImpl(SDL_KeyboardEvent& e) {
 	mShift = e.keysym.mod & (KMOD_LSHIFT | KMOD_RSHIFT);
+	mPcShift = mShift;
 	bool down = e.state == SDL_PRESSED;
 
 	switch (e.keysym.sym){

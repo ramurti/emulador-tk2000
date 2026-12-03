@@ -16,6 +16,7 @@
 
 #include "pch.h"
 #include "Audio.h"
+#include "KeyClick.h"
 
 
 /*************************************************************************************************/
@@ -71,6 +72,7 @@ void CAudio::update(uint64_t cycles) {
 
 	makeSamples(cycles);
 	if (mCpu.getClockRate() == 1.0) {
+		CKeyClick::mix(mBuffer, mPos);		// keyboard animation sounds, when on
 		sAudioMsg m = { mBuffer, mPos };
 		notify(m);
 	}

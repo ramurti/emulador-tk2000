@@ -48,8 +48,8 @@ if (MSVC)
   add_definitions(/D "_CRT_SECURE_NO_WARNINGS")
   add_definitions(/D "_MBCS")
 
-  # Parallel build on MSVC (all targets)
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP")
+  # Parallel build on MSVC (all targets); sources are UTF-8 (menu texts with accents)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP /utf-8")
   
   if (NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /arch:SSE2")

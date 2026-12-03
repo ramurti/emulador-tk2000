@@ -19,6 +19,36 @@
 #include "media.h"
 
 /*****************************************************************************/
+// Menu texts are UTF-8; the font is the PC character set (code page 437), with ã and õ drawn in
+// the places of two unused symbols (0x9E, 0x9F). Other characters outside ASCII become '?'.
+static std::string toFont(const std::string& str) {
+	static const std::pair<const char*, char> letters[] = {
+		{ "á", '\xA0' }, { "à", '\x85' }, { "â", '\x83' }, { "ã", '\x9E' }, { "é", '\x82' }, { "ê", '\x88' },
+		{ "í", '\xA1' }, { "ó", '\xA2' }, { "ô", '\x93' }, { "õ", '\x9F' }, { "ú", '\xA3' }, { "ü", '\x81' },
+		{ "ç", '\x87' }, { "Ç", '\x80' }, { "É", '\x90' }, { "ñ", '\xA4' },
+	};
+	std::string out;
+	for (size_t i = 0; i < str.size(); ) {
+		const unsigned char c = (unsigned char)str[i];
+		if (c < 0x80) {
+			out += (char)c;
+			i++;
+			continue;
+		}
+		const size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
+		char f = '?';
+		for (const auto& l : letters) {
+			if (str.compare(i, len, l.first) == 0) {
+				f = l.second;
+			}
+		}
+		out += f;
+		i += len;
+	}
+	return out;
+}
+
+/*****************************************************************************/
 CMenu::CMenu(TMenuLst& menuLst, SDL_Renderer* renderer, std::string title) :
 	mMenuLst(menuLst),
 	mRenderer(renderer),
@@ -77,14 +107,15 @@ void CMenu::render() {
 	if (mSelected > mFirst + max) {
 		mSelected = mFirst;
 	}
-	auto renderText = [&](std::string& str, int top, SDL_Color& color) {
+	auto renderText = [&](const std::string& text, int top, SDL_Color& color) {
+		const std::string str = toFont(text);
 		int len = (int)str.size();
 		int xPos = (w - len * FONT_WIDTH) / 2;
 		if (xPos < 0) {
 			xPos = w - len * FONT_WIDTH;		// Align to right
 		}
 		for (int x = 0; x < len; x++) {
-			const char c = str[x];
+			const unsigned char c = (unsigned char)str[x];
 			SDL_Rect fontRect{};
 			fontRect.w = FONT_WIDTH;
 			fontRect.h = FONT_HEIGHT;

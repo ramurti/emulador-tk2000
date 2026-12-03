@@ -20,7 +20,7 @@
 
 /* Constants */
 
-TMenuLst mainLst{ "Start", "Soft Reset (F5)", "Hard reset", "CPU speed", "Insert tape", "Play tape (F6)", "Rewind tape", "Record tape (WAV)", "Type BASIC file", "Insert disk", "Eject disk", "Scan lines (F7)", "Frame (F9)", "Full screen (F8)" };
+TMenuLst mainLst{ "Start", "Soft Reset (F5)", "Hard reset", "CPU speed", "Insert tape", "Play tape (F6)", "Rewind tape", "Record tape (WAV)", "Type BASIC file", "Insert disk", "Eject disk", "Scan lines (F7)", "Frame (F9)", "Full screen (F8)", "Animação do teclado (F10)" };
 TMenuLst cpuSpeedLst{ "1 MHz", "2 MHz", "Full speed" };
 TMenuLst filesLst{ "." };
 TMenuLst msgLst{ "OK" };
@@ -130,6 +130,7 @@ CMachine::CMachine() {
 
 	// Attach observers
 	mWindow.attach(this);
+	mWindow.setKeyboard(&mKeyboard);
 
 	// Construct menus
 	mMainMenu = new CMenu(mainLst, mWindow.getRenderer(), "Main");
@@ -167,6 +168,7 @@ void CMachine::notify(SDL_KeyboardEvent& e) {
 				mMainMenu->getMenuLst()[12] = mWindow.getFrameMode() == EFrameMode::Full ? "Frame: TK2000 and monitor (F9)" :
 					mWindow.getFrameMode() == EFrameMode::Monitor ? "Frame: monitor (F9)" : "Frame: off (F9)";
 				mMainMenu->getMenuLst()[13] = mWindow.getFullScreen() ? "Full screen: on (F8)" : "Full screen: off (F8)";
+				mMainMenu->getMenuLst()[14] = mWindow.getKeyAnim() ? "Animação do teclado: on (F10)" : "Animação do teclado: off (F10)";
 				mWindow.setMenu(mMainMenu);
 			}
 			processed = true;
@@ -320,6 +322,10 @@ bool CMachine::loop() {
 
 				case 13:							// Full screen: on or off
 					mWindow.toggleFullScreen();
+					break;
+
+				case 14:							// Keyboard animation: keys pushed down and their sound
+					mWindow.toggleKeyAnim();
 					break;
 				}
 			} else if (mWindow.getMenu() == mCpuMenu) {
