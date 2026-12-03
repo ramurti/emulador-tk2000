@@ -22,6 +22,7 @@
 /* Prototypes */
 
 class CVideo;
+class CKeyboard;
 
 /*************************************************************************************************/
 // Picture around the screen: the TK2000 with its monitor, the monitor and the TK2000 label only, none
@@ -48,9 +49,14 @@ private:
 	bool mShowFrame{ false };
 	EFrameMode mFrameMode{ EFrameMode::Off };
 	SDL_Rect mFrameView{};				// Part of mFrame shown: all of it, or the monitor and the TK2000 label
+	SDL_Texture* mKeysDown{};			// mFrame with every key pushed down (only the keys are opaque)
+	bool mKeyAnim{ false };				// Keyboard animation: keys pushed down and their sound
+	const CKeyboard* mKeyboard{};
 private:
 	void setFullScreen(bool val) noexcept;
 	void loadFrame();
+	void makeKeysDown(const uint8_t* rgba, int w, int h);
+	void renderKeysDown();
 public:
 	CWindowSDL(CVideo& video);
 	~CWindowSDL();
@@ -63,6 +69,9 @@ public:
 	void nextFrameMode() noexcept;
 	bool getFullScreen() const noexcept;
 	void toggleFullScreen() noexcept;	// borderless full screen over the whole display, or back to the window
+	void setKeyboard(const CKeyboard* keyboard) noexcept;
+	bool getKeyAnim() const noexcept;
+	void toggleKeyAnim() noexcept;		// keyboard animation (F10): on or off
 	bool loop();
 	SDL_Window* getWindow() const;
 	SDL_Renderer* getRenderer() const;

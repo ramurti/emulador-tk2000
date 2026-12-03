@@ -17,12 +17,80 @@
 #include "pch.h"
 #include "WindowSDL.h"
 #include "Video.h"
+#include "Keyboard.h"
+#include "KeyClick.h"
 #include "media.h"
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #include "stb_image.h"
 
 static const char* FRAME_FILE = "tk2000-frame.png";
+
+/*****************************************************************************/
+// Keyboard animation: where each TK2000 key is in tk2000-frame.png, by its place in the keyboard
+// matrix (row = KBOUT bit, bit = KBIN bit; see Keyboard.cpp), SHIFT and CTRL apart
+constexpr int KEY_SHIFT = -1;
+constexpr int KEY_CTRL = -2;
+struct SKeyPos {
+	int row;
+	int bit;
+	SDL_Rect rect;
+};
+static const SKeyPos KEY_POS[] = {
+	{ 0, 1, { 732, 876, 56, 34 } },	// B
+	{ 0, 2, { 670, 876, 56, 34 } },	// V
+	{ 0, 3, { 608, 876, 56, 34 } },	// C
+	{ 0, 4, { 546, 876, 56, 34 } },	// X
+	{ 0, 5, { 484, 876, 56, 34 } },	// Z
+	{ 1, 1, { 703, 838, 54, 32 } },	// G
+	{ 1, 2, { 643, 838, 54, 32 } },	// F
+	{ 1, 3, { 583, 838, 54, 32 } },	// D
+	{ 1, 4, { 524, 838, 54, 32 } },	// S
+	{ 1, 5, { 464, 838, 54, 32 } },	// A
+	{ 2, 0, { 500, 925, 588, 58 } },	// space
+	{ 2, 1, { 693, 801, 52, 30 } },	// T
+	{ 2, 2, { 636, 801, 52, 30 } },	// R
+	{ 2, 3, { 578, 801, 52, 30 } },	// E
+	{ 2, 4, { 520, 801, 52, 30 } },	// W
+	{ 2, 5, { 463, 801, 52, 30 } },	// Q
+	{ 3, 0, { 1061, 838, 54, 32 } },	// left
+	{ 3, 1, { 667, 766, 50, 30 } },	// 5
+	{ 3, 2, { 611, 766, 50, 30 } },	// 4
+	{ 3, 3, { 555, 766, 50, 30 } },	// 3
+	{ 3, 4, { 499, 766, 50, 30 } },	// 2
+	{ 3, 5, { 443, 766, 50, 30 } },	// 1
+	{ 4, 0, { 1121, 838, 54, 32 } },	// right
+	{ 4, 1, { 723, 766, 50, 30 } },	// 6
+	{ 4, 2, { 778, 766, 50, 30 } },	// 7
+	{ 4, 3, { 834, 766, 50, 30 } },	// 8
+	{ 4, 4, { 890, 766, 50, 30 } },	// 9
+	{ 4, 5, { 946, 766, 50, 30 } },	// 0
+	{ 5, 0, { 1096, 801, 52, 30 } },	// down
+	{ 5, 1, { 750, 801, 52, 30 } },	// Y
+	{ 5, 2, { 808, 801, 52, 30 } },	// U
+	{ 5, 3, { 866, 801, 52, 30 } },	// I
+	{ 5, 4, { 923, 801, 52, 30 } },	// O
+	{ 5, 5, { 980, 801, 52, 30 } },	// P
+	{ 6, 0, { 1038, 801, 52, 30 } },	// up
+	{ 6, 1, { 763, 838, 54, 32 } },	// H
+	{ 6, 2, { 822, 838, 54, 32 } },	// J
+	{ 6, 3, { 882, 838, 54, 32 } },	// K
+	{ 6, 4, { 942, 838, 54, 32 } },	// L
+	{ 6, 5, { 1001, 838, 54, 32 } },	// :
+	{ 7, 0, { 1150, 799, 88, 30 } },	// return
+	{ 7, 1, { 794, 876, 56, 34 } },	// N
+	{ 7, 2, { 856, 876, 56, 34 } },	// M
+	{ 7, 3, { 918, 876, 56, 34 } },	// <
+	{ 7, 4, { 980, 876, 56, 34 } },	// >
+	{ 7, 5, { 1042, 876, 56, 34 } },	// ?
+	{ KEY_SHIFT, 0, { 328, 876, 150, 36 } },	// shift
+	{ KEY_CTRL, 0, { 346, 838, 116, 32 } },	// ctrl
+};
+// A key pushed down: the cap goes down KEY_DROP pixels (its front edge goes under the key in
+// front), a bit darker, and the gap that opens above it is in the shadow
+constexpr int KEY_DROP = 3;
+constexpr int KEY_CAP_LIGHT = 84;		// %
+constexpr int KEY_GAP_LIGHT = 45;		// %
 
 
 /*****************************************************************************/
@@ -132,6 +200,7 @@ void CWindowSDL::loadFrame() {
 			mFrameW = w;
 			mFrameH = h;
 			mGlassRect = { x0, y0, x1 - x0 + 1, y1 - y0 + 1 };
+			makeKeysDown(data, w, h);
 		}
 		SDL_FreeSurface(surface);
 		stbi_image_free(data);
@@ -139,6 +208,106 @@ void CWindowSDL::loadFrame() {
 			return;
 		}
 	}
+}
+
+/*****************************************************************************/
+// The frame picture with every key pushed down, transparent elsewhere; the edge of each key fades
+// into the picture around it (rounded corners, a small blur), so no outline shows
+void CWindowSDL::makeKeysDown(const uint8_t* rgba, int w, int h) {
+	std::vector<byte> out((size_t)w * h * 4, 0);
+	for (const auto& k : KEY_POS) {
+		const SDL_Rect& r = k.rect;
+		if (r.x < 0 || r.y < 0 || r.x + r.w > w || r.y + r.h > h) {
+			continue;
+		}
+		// Mask: a rounded rectangle 2 pixels in from the sides, 1 from top and bottom, blurred
+		std::vector<float> mask((size_t)r.w * r.h, 0.0f), tmp(mask.size());
+		const float rad = 4.0f, mx0 = 2, my0 = 1, mx1 = r.w - 3.0f, my1 = r.h - 2.0f;
+		for (int y = 0; y < r.h; y++) {
+			for (int x = 0; x < r.w; x++) {
+				const float cx = std::clamp((float)x, mx0 + rad, mx1 - rad);
+				const float cy = std::clamp((float)y, my0 + rad, my1 - rad);
+				const bool in = x >= mx0 && x <= mx1 && y >= my0 && y <= my1 &&
+					(x - cx) * (x - cx) + (y - cy) * (y - cy) <= rad * rad;
+				mask[y * r.w + x] = in ? 1.0f : 0.0f;
+			}
+		}
+		float g[9], gsum = 0;				// Gaussian, sigma 1.5, normalized
+		for (int i = -4; i <= 4; i++) {
+			gsum += g[i + 4] = std::exp(-(float)(i * i) / (2 * 1.5f * 1.5f));
+		}
+		for (auto& v : g) {
+			v /= gsum;
+		}
+		for (int pass = 0; pass < 2; pass++) {		// separable Gaussian, sigma 1.5: rows, then columns
+			for (int y = 0; y < r.h; y++) {
+				for (int x = 0; x < r.w; x++) {
+					float sum = 0;
+					for (int i = -4; i <= 4; i++) {
+						const int xx = pass == 0 ? std::clamp(x + i, 0, r.w - 1) : x;
+						const int yy = pass == 1 ? std::clamp(y + i, 0, r.h - 1) : y;
+						sum += g[i + 4] * mask[yy * r.w + xx];
+					}
+					tmp[y * r.w + x] = sum;
+				}
+			}
+			mask.swap(tmp);
+		}
+		for (int y = 0; y < r.h; y++) {
+			for (int x = 0; x < r.w; x++) {
+				const bool cap = y >= KEY_DROP;
+				const int sy = r.y + (cap ? y - KEY_DROP : y);
+				const int light = cap ? KEY_CAP_LIGHT : KEY_GAP_LIGHT;
+				const byte* src = rgba + ((size_t)sy * w + r.x + x) * 4;
+				byte* dst = out.data() + ((size_t)(r.y + y) * w + r.x + x) * 4;
+				for (int c = 0; c < 3; c++) {
+					dst[c] = (byte)(src[c] * light / 100);
+				}
+				dst[3] = (byte)std::clamp(std::lround(mask[y * r.w + x] * 255.0f), 0L, 255L);
+			}
+		}
+	}
+	SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormatFrom(out.data(), w, h, 32, w * 4, SDL_PIXELFORMAT_RGBA32);
+	if (surface) {
+		mKeysDown = SDL_CreateTextureFromSurface(mRenderer, surface);
+		SDL_SetTextureBlendMode(mKeysDown, SDL_BLENDMODE_BLEND);
+		SDL_SetTextureScaleMode(mKeysDown, SDL_ScaleModeLinear);
+		SDL_FreeSurface(surface);
+	}
+}
+
+/*****************************************************************************/
+// Over the frame picture, the keys the emulated keyboard has down
+void CWindowSDL::renderKeysDown() {
+	if (!mKeyAnim || !mKeysDown || !mKeyboard || mFrameMode != EFrameMode::Full) {
+		return;
+	}
+	byte matrix[8];
+	bool ctrl, shift;
+	mKeyboard->getKeysDown(matrix, ctrl, shift);
+	for (const auto& k : KEY_POS) {
+		const bool down = k.row == KEY_SHIFT ? shift : k.row == KEY_CTRL ? ctrl : (matrix[k.row] & (1 << k.bit)) != 0;
+		if (down) {
+			SDL_Rect dst{ k.rect.x - mFrameView.x, k.rect.y - mFrameView.y, k.rect.w, k.rect.h };
+			SDL_RenderCopy(mRenderer, mKeysDown, &k.rect, &dst);
+		}
+	}
+}
+
+/*****************************************************************************/
+void CWindowSDL::setKeyboard(const CKeyboard* keyboard) noexcept {
+	mKeyboard = keyboard;
+}
+
+/*****************************************************************************/
+bool CWindowSDL::getKeyAnim() const noexcept {
+	return mKeyAnim;
+}
+
+/*****************************************************************************/
+void CWindowSDL::toggleKeyAnim() noexcept {
+	mKeyAnim = !mKeyAnim;
+	CKeyClick::setEnabled(mKeyAnim);
 }
 
 /*****************************************************************************/
@@ -200,6 +369,7 @@ CWindowSDL::~CWindowSDL() {
 	SDL_DestroyTexture(mCpuIcon);
 	SDL_DestroyTexture(mTapeIcon);
 	SDL_DestroyTexture(mFrame);
+	SDL_DestroyTexture(mKeysDown);
 	SDL_DestroyTexture(mTarget);
 	SDL_DestroyTexture(mScreen);
 	SDL_DestroyRenderer(mRenderer);		//Free resources and close SDL
@@ -285,6 +455,7 @@ void CWindowSDL::render(bool cpuState, bool tapeState) {
 		SDL_SetTextureBlendMode(mTarget, SDL_BLENDMODE_ADD);
 		SDL_RenderCopy(mRenderer, mTarget, nullptr, &pic);
 		SDL_RenderCopy(mRenderer, mFrame, &mFrameView, nullptr);
+		renderKeysDown();
 	} else {
 		SDL_SetTextureBlendMode(mTarget, SDL_BLENDMODE_NONE);
 		SDL_RenderCopy(mRenderer, mTarget, nullptr, nullptr);
@@ -341,6 +512,11 @@ bool CWindowSDL::loop() {
 
 			case SDLK_F9:
 				nextFrameMode();
+				processed = true;
+				break;
+
+			case SDLK_F10:
+				toggleKeyAnim();
 				processed = true;
 				break;
 

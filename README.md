@@ -53,6 +53,8 @@ What a program saves on tape (`SAVET` in BASIC, or any program using the ROM's t
 
 "Full screen" in the menu (or F8) fills the whole screen with the emulator, without the window title bar or the desktop panel; choose it again (or press F8) to go back to the window. On Linux, maximizing the window keeps the title bar and the panel, so use this instead.
 
+"Animação do teclado" in the menu (or F10) turns on the keyboard animation: each TK2000 key the emulated keyboard has down is shown pushed down in the picture (as if invisible hands were typing), with a mechanical key sound when it goes down and a softer one when it comes back up. It works for keys you type and for a typed BASIC file; it follows the TK2000 keys, so typing `/` on the PC shows SHIFT and `?` going down, as on the TK2000. The keys only show with the full frame (the TK2000 and its monitor); the sound plays with any frame. It is off when the emulator starts. The sounds are synthesized by `tools/mkkeyclick.py` (no recordings).
+
 # Development
 
 I developed the emulator in MS Visual Studio Community 2022 (MSVC22). Make a clone of the repository and open the root directory in MSVC22 to be able to work on the sources.
@@ -184,6 +186,8 @@ O que um programa grava em fita (`SAVET` no BASIC, ou qualquer programa que use 
 "Frame" no menu (ou F9) muda a imagem em volta da tela: o TK2000 com o monitor (ao abrir), só o monitor e a faixa TK2000 (sem o teclado), ou nenhuma.
 
 "Full screen" no menu (ou F8) ocupa a tela inteira com o emulador, sem a barra de título da janela nem o painel da área de trabalho; escolha de novo (ou aperte F8) para voltar à janela. No Linux, maximizar a janela mantém a barra de título e o painel, então use esta opção.
+
+"Animação do teclado" no menu (ou F10) liga a animação do teclado: cada tecla do TK2000 apertada no teclado emulado aparece afundada na imagem (como se mãos invisíveis digitassem), com um som de tecla mecânica ao descer e outro mais leve ao subir. Funciona com as teclas digitadas e com um arquivo BASIC digitado; segue as teclas do TK2000, então digitar `/` no PC mostra SHIFT e `?` descendo, como no TK2000. As teclas só aparecem com a moldura completa (o TK2000 e o monitor); o som toca com qualquer moldura. Começa desligada ao abrir o emulador. Os sons são sintetizados por `tools/mkkeyclick.py` (sem gravações).
 
 # Desenvolvimento
 

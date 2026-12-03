@@ -29,6 +29,9 @@ public:
 	void update(const uint64_t cycles) override;
 	void reset() override;
 	void keyEvent(SDL_KeyboardEvent&);
+	// The TK2000 keys down now, for the keyboard animation: the matrix rows (bit 0-5 = KBIN), CTRL
+	// and SHIFT (the TK2000 SHIFT, which some PC keys press by themselves, e.g. / is SHIFT+?)
+	void getKeysDown(byte matrix[8], bool& ctrl, bool& shift) const;
 	// Simulated typing (e.g. a BASIC listing), timed in emulated CPU cycles
 	void typeText(const std::string& text);
 	bool isTyping();
@@ -44,6 +47,13 @@ private:
 	uint64_t mTypeNextCycle{ 0 };
 	uint64_t mLastReadCycle{ 0 };		// Last time the ROM scanned the keyboard
 	uint64_t mScanStartCycle{ 0 };		// Start of the current continuous scanning period
+	bool mPcShift{ false };				// SHIFT in the last key event
+	byte mShownMatrix[8]{ 0 };			// Keys down at the last noteChanges (for the sounds)
+	bool mShownCtrl{ false };
+	bool mShownShift{ false };
+	std::mutex mShownMutex;
+	void keyEventImpl(SDL_KeyboardEvent&);
+	void noteChanges();					// A sound for each key that went down or up
 private:
 	byte mMatrix[8]{ 0 };
 	bool mCtrl{ false };
