@@ -48,6 +48,7 @@ int main(int argc, char* argv[]) {
 		}
 	}
 	theMachine->loop();
+	theMachine.reset();		// the window's textures and renderer go before SDL is shut down
 	SDL_Quit();
 	return EXIT_SUCCESS;
 }
