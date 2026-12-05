@@ -65,5 +65,6 @@ private:
 private:
 	void fillFilesLst();
 	void typeBasFile(const std::string& fileName);
+	void showMainMenu();
 
 };

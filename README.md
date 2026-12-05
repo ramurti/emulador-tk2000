@@ -39,7 +39,7 @@ The program is not signed with a code-signing certificate, so the first time Win
 
 Download the latest release and unzip it to a folder, no installation required. To use SDL2 it is necessary that some libraries (supplied) are included with the binary.
 
-Run the binary. To call up the menu, press F2 on the keyboard and use the up and down arrow keys to navigate. Use the ENTER key to accept the selected menu.
+Run the binary. The menu is open when the emulator starts, with Start selected: press ENTER to turn the TK2000 on. Use the up and down arrow keys to navigate and ENTER to accept the selected menu. F2 opens and closes the menu at any time (its last option, "Show this menu (F2)", is a reminder of that).
 
 "Record tape (WAV)" saves the inserted tape (all its files, exactly the same blocks) as a WAV next to the `.ct2`, ready to load on a real TK2000 with `LOADT`. An existing WAV is never overwritten: the new one gets a `-2`, `-3`... suffix.
 
@@ -173,7 +173,7 @@ O programa não é assinado com um certificado de assinatura de código, então 
 
 Baixe o último release e descompacte em alguma pasta, não é necessário instalação. Por usar o SDL2 é necessário que algumas bibliotecas (fornecido) estejam junto ao binário.
 
-Execute o binário. Para chamar o menu aperte F2 no teclado e use as setas direcionais para cima e para baixo para navegar. Utilize a tecla ENTER para aceitar o menu selecionado.
+Execute o binário. O menu já aparece aberto quando o emulador começa, com Start selecionado: aperte ENTER para ligar o TK2000. Use as setas direcionais para cima e para baixo para navegar e a tecla ENTER para aceitar o menu selecionado. F2 abre e fecha o menu a qualquer momento (a última opção, "Show this menu (F2)", lembra disso).
 
 "Record tape (WAV)" grava a fita inserida (todos os arquivos, exatamente os mesmos blocos) num WAV ao lado do `.ct2`, pronto para carregar num TK2000 real com `LOADT`. Um WAV existente nunca é sobrescrito: o novo ganha o sufixo `-2`, `-3`...
 
