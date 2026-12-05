@@ -20,7 +20,7 @@
 
 /* Constants */
 
-TMenuLst mainLst{ "Start", "Soft Reset (F5)", "Hard reset", "CPU speed", "Insert tape", "Play tape (F6)", "Rewind tape", "Record tape (WAV)", "Type BASIC file", "Insert disk", "Eject disk", "Scan lines (F7)", "Frame (F9)", "Full screen (F8)", "Animação do teclado (F10)" };
+TMenuLst mainLst{ "Start", "Soft Reset (F5)", "Hard reset", "CPU speed", "Insert tape", "Play tape (F6)", "Rewind tape", "Record tape (WAV)", "Type BASIC file", "Insert disk", "Eject disk", "Scan lines (F7)", "Frame (F9)", "Full screen (F8)", "Animação do teclado (F10)", "Show this menu (F2)" };
 TMenuLst cpuSpeedLst{ "1 MHz", "2 MHz", "Full speed" };
 TMenuLst filesLst{ "." };
 TMenuLst msgLst{ "OK" };
@@ -123,6 +123,19 @@ void CMachine::typeBasFile(const std::string& fileName) {
 }
 
 /*************************************************************************************************/
+// Open the main menu, with the current state of each option in its label
+void CMachine::showMainMenu() {
+	mMainMenu->getMenuLst()[0] = mCpuPaused ? "Start" : "Pause";
+	mMainMenu->getMenuLst()[11] = mWindow.getScanline() == 0 ? "Scan lines: off (F7)" :
+		mWindow.getScanline() == 25 ? "Scan lines: 25% (F7)" : "Scan lines: 35% (F7)";
+	mMainMenu->getMenuLst()[12] = mWindow.getFrameMode() == EFrameMode::Full ? "Frame: TK2000 and monitor (F9)" :
+		mWindow.getFrameMode() == EFrameMode::Monitor ? "Frame: monitor (F9)" : "Frame: off (F9)";
+	mMainMenu->getMenuLst()[13] = mWindow.getFullScreen() ? "Full screen: on (F8)" : "Full screen: off (F8)";
+	mMainMenu->getMenuLst()[14] = mWindow.getKeyAnim() ? "Animação do teclado: on (F10)" : "Animação do teclado: off (F10)";
+	mWindow.setMenu(mMainMenu);
+}
+
+/*************************************************************************************************/
 CMachine::CMachine() {
 
 	// Reset all devices
@@ -137,6 +150,9 @@ CMachine::CMachine() {
 	mCpuMenu = new CMenu(cpuSpeedLst, mWindow.getRenderer(), "CPU Speed");
 	mFilesMenu = new CMenu(filesLst, mWindow.getRenderer(), "Choose file");
 	mMsgMenu = new CMenu(msgLst, mWindow.getRenderer(), "");
+
+	// The menu is open when the emulator starts (its first option starts the TK2000)
+	showMainMenu();
 }
 
 /*************************************************************************************************/
@@ -162,14 +178,7 @@ void CMachine::notify(SDL_KeyboardEvent& e) {
 			if (inMenu) {
 				mWindow.setMenu(nullptr);
 			} else {
-				mMainMenu->getMenuLst()[0] = mCpuPaused ? "Start" : "Pause";
-				mMainMenu->getMenuLst()[11] = mWindow.getScanline() == 0 ? "Scan lines: off (F7)" :
-					mWindow.getScanline() == 25 ? "Scan lines: 25% (F7)" : "Scan lines: 35% (F7)";
-				mMainMenu->getMenuLst()[12] = mWindow.getFrameMode() == EFrameMode::Full ? "Frame: TK2000 and monitor (F9)" :
-					mWindow.getFrameMode() == EFrameMode::Monitor ? "Frame: monitor (F9)" : "Frame: off (F9)";
-				mMainMenu->getMenuLst()[13] = mWindow.getFullScreen() ? "Full screen: on (F8)" : "Full screen: off (F8)";
-				mMainMenu->getMenuLst()[14] = mWindow.getKeyAnim() ? "Animação do teclado: on (F10)" : "Animação do teclado: off (F10)";
-				mWindow.setMenu(mMainMenu);
+				showMainMenu();
 			}
 			processed = true;
 			break;
@@ -326,6 +335,10 @@ bool CMachine::loop() {
 
 				case 14:							// Keyboard animation: keys pushed down and their sound
 					mWindow.toggleKeyAnim();
+					break;
+
+				case 15:							// Show this menu: only says that F2 opens it
+					menu = mMainMenu;
 					break;
 				}
 			} else if (mWindow.getMenu() == mCpuMenu) {
