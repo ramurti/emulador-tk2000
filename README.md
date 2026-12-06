@@ -85,7 +85,7 @@ Run it from the repository root so the tape browser starts in the project direct
 To create a disk image (`dist/TK2000-<version>.dmg`) with the app and SDL bundled, to share with other people:
 
 ```sh
-packaging/macos/make-dmg.sh 1.2
+packaging/macos/make-dmg.sh 1.3
 ```
 
 The app runs on the same architecture and minimum macOS version as the Homebrew SDL libraries used to build it.
@@ -113,7 +113,7 @@ The frame picture (`tk2000-frame.png`) is copied next to the binary, so the emul
 To create an AppImage (`dist/TK2000-<version>-x86_64.AppImage`) with SDL bundled, to share with other people (it also needs `python3-pil` and `curl`, and downloads [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) the first time):
 
 ```sh
-packaging/linux/make-appimage.sh 1.2
+packaging/linux/make-appimage.sh 1.3
 ```
 
 The AppImage runs on distributions with the same or a newer glibc than the system used to build it, so build it on the oldest distribution you want to support.
@@ -129,10 +129,10 @@ sudo apt install g++-mingw-w64-x86-64 cmake python3-pil curl zip
 Then create `dist/TK2000-<version>-windows-x64.zip` with `tk2000.exe`, `SDL2.dll` and the frame picture (it downloads the [SDL2 MinGW package](https://github.com/libsdl-org/SDL/releases) the first time):
 
 ```sh
-packaging/windows/make-zip.sh 1.2
+packaging/windows/make-zip.sh 1.3
 ```
 
-To test it on Linux with Wine: `wine dist/TK2000-1.2-windows-x64/tk2000.exe`.
+To test it on Linux with Wine: `wine dist/TK2000-1.3-windows-x64/tk2000.exe`.
 
 # Known issues
 
@@ -216,7 +216,7 @@ cmake --build build
 Para gerar uma imagem de disco (`dist/TK2000-<versão>.dmg`) com o app e o SDL embutidos, para enviar a outras pessoas:
 
 ```sh
-packaging/macos/make-dmg.sh 1.2
+packaging/macos/make-dmg.sh 1.3
 ```
 
 O app roda na mesma arquitetura e versão mínima do macOS das bibliotecas SDL do Homebrew usadas na compilação.
@@ -244,7 +244,7 @@ A imagem da moldura (`tk2000-frame.png`) é copiada ao lado do binário, então 
 Para gerar um AppImage (`dist/TK2000-<versão>-x86_64.AppImage`) com o SDL embutido, para enviar a outras pessoas (também precisa do `python3-pil` e do `curl`, e baixa o [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) na primeira vez):
 
 ```sh
-packaging/linux/make-appimage.sh 1.2
+packaging/linux/make-appimage.sh 1.3
 ```
 
 O AppImage roda em distribuições com a mesma glibc do sistema usado na compilação ou mais nova, então compile na distribuição mais antiga que quiser suportar.
@@ -260,10 +260,10 @@ sudo apt install g++-mingw-w64-x86-64 cmake python3-pil curl zip
 Depois gere o `dist/TK2000-<versão>-windows-x64.zip` com o `tk2000.exe`, o `SDL2.dll` e a imagem da moldura (baixa o [pacote MinGW do SDL2](https://github.com/libsdl-org/SDL/releases) na primeira vez):
 
 ```sh
-packaging/windows/make-zip.sh 1.2
+packaging/windows/make-zip.sh 1.3
 ```
 
-Para testar no Linux com o Wine: `wine dist/TK2000-1.2-windows-x64/tk2000.exe`.
+Para testar no Linux com o Wine: `wine dist/TK2000-1.3-windows-x64/tk2000.exe`.
 
 # Problemas conhecidos
 
