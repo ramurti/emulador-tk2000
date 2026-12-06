@@ -366,6 +366,9 @@ CWindowSDL::CWindowSDL(CVideo& video) :
 
 /*****************************************************************************/
 CWindowSDL::~CWindowSDL() {
+	for (auto& pad : mPads) {
+		SDL_GameControllerClose(pad.second);
+	}
 	SDL_DestroyTexture(mCpuIcon);
 	SDL_DestroyTexture(mTapeIcon);
 	SDL_DestroyTexture(mFrame);
@@ -532,9 +535,112 @@ bool CWindowSDL::loop() {
 			notify(e.key);
 			break;
 
+		case SDL_CONTROLLERDEVICEADDED:
+		case SDL_CONTROLLERDEVICEREMOVED:
+		case SDL_CONTROLLERBUTTONDOWN:
+		case SDL_CONTROLLERBUTTONUP:
+		case SDL_CONTROLLERAXISMOTION:
+			padEvent(e);
+			break;
+
 		}
 	}
 	return false;
+}
+
+/*****************************************************************************/
+// A key press made by the gamepad: queued like a real one, so the menu, the F keys and the
+// emulated keyboard handle it the same way
+void CWindowSDL::sendKey(SDL_Keycode key, bool down) {
+	SDL_Event k{};
+	k.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+	k.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+	k.key.keysym.sym = key;
+	k.key.keysym.scancode = SDL_GetScancodeFromKey(key);
+	k.key.windowID = SDL_GetWindowID(mWindow);
+	SDL_PushEvent(&k);
+}
+
+/*****************************************************************************/
+// Gamepad: d-pad or left stick = arrows; A, B, X, Y and the shoulder buttons = SPACE (fire);
+// START = RETURN; BACK (SELECT, -) = F2 (the menu). In the menu, A = ENTER and B = ESC.
+void CWindowSDL::padEvent(const SDL_Event& e) {
+	switch (e.type) {
+	case SDL_CONTROLLERDEVICEADDED:
+		if (SDL_GameController* pad = SDL_GameControllerOpen(e.cdevice.which)) {
+			mPads[SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))] = pad;
+		}
+		break;
+
+	case SDL_CONTROLLERDEVICEREMOVED: {
+		auto it = mPads.find(e.cdevice.which);
+		if (it != mPads.end()) {
+			SDL_GameControllerClose(it->second);
+			mPads.erase(it);
+		}
+		break;
+	}
+
+	case SDL_CONTROLLERBUTTONDOWN:
+	case SDL_CONTROLLERBUTTONUP: {
+		const int b = e.cbutton.button;
+		if (b < 0 || b >= SDL_CONTROLLER_BUTTON_MAX) {
+			break;
+		}
+		if (e.type == SDL_CONTROLLERBUTTONUP) {
+			if (mPadKey[b]) {
+				sendKey(mPadKey[b], false);
+				mPadKey[b] = 0;
+			}
+			break;
+		}
+		SDL_Keycode key = 0;
+		switch (b) {
+		case SDL_CONTROLLER_BUTTON_DPAD_LEFT:	key = SDLK_LEFT; break;
+		case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:	key = SDLK_RIGHT; break;
+		case SDL_CONTROLLER_BUTTON_DPAD_UP:		key = SDLK_UP; break;
+		case SDL_CONTROLLER_BUTTON_DPAD_DOWN:	key = SDLK_DOWN; break;
+		case SDL_CONTROLLER_BUTTON_START:		key = SDLK_RETURN; break;
+		case SDL_CONTROLLER_BUTTON_BACK:		key = SDLK_F2; break;
+		case SDL_CONTROLLER_BUTTON_A:			key = mMenu ? SDLK_RETURN : SDLK_SPACE; break;
+		case SDL_CONTROLLER_BUTTON_B:			key = mMenu ? SDLK_ESCAPE : SDLK_SPACE; break;
+		case SDL_CONTROLLER_BUTTON_X:
+		case SDL_CONTROLLER_BUTTON_Y:
+		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: key = SDLK_SPACE; break;
+		}
+		if (key) {
+			mPadKey[b] = key;
+			sendKey(key, true);
+		}
+		break;
+	}
+
+	case SDL_CONTROLLERAXISMOTION: {
+		// the left stick as arrows, with some slack so it doesn't flicker at the edge
+		const int axis = e.caxis.axis;
+		if (axis != SDL_CONTROLLER_AXIS_LEFTX && axis != SDL_CONTROLLER_AXIS_LEFTY) {
+			break;
+		}
+		const int v = e.caxis.value;
+		const int neg = axis == SDL_CONTROLLER_AXIS_LEFTX ? 1 : 4;		// left or up
+		const int pos = neg * 2;										// right or down
+		const SDL_Keycode kneg = axis == SDL_CONTROLLER_AXIS_LEFTX ? SDLK_LEFT : SDLK_UP;
+		const SDL_Keycode kpos = axis == SDL_CONTROLLER_AXIS_LEFTX ? SDLK_RIGHT : SDLK_DOWN;
+		const int on = 16000, off = 8000;
+		const bool wantNeg = (mStick & neg) ? v < -off : v < -on;
+		const bool wantPos = (mStick & pos) ? v > off : v > on;
+		if (wantNeg != bool(mStick & neg)) {
+			mStick ^= neg;
+			sendKey(kneg, wantNeg);
+		}
+		if (wantPos != bool(mStick & pos)) {
+			mStick ^= pos;
+			sendKey(kpos, wantPos);
+		}
+		break;
+	}
+	}
 }
 
 /*****************************************************************************/

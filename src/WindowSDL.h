@@ -18,6 +18,7 @@
 
 #include "Subject.h"
 #include "Menu.h"
+#include <map>
 
 /* Prototypes */
 
@@ -52,11 +53,18 @@ private:
 	SDL_Texture* mKeysDown{};			// mFrame with every key pushed down (only the keys are opaque)
 	bool mKeyAnim{ false };				// Keyboard animation: keys pushed down and their sound
 	const CKeyboard* mKeyboard{};
+	// Gamepads (SDL game controllers: Xbox, PlayStation, Switch, 8BitDo...): their buttons become
+	// key presses (see padEvent)
+	std::map<SDL_JoystickID, SDL_GameController*> mPads;
+	SDL_Keycode mPadKey[SDL_CONTROLLER_BUTTON_MAX]{};	// the key each pressed button sent (to release it)
+	int mStick{ 0 };					// left stick directions held: bits 0-3 = left, right, up, down
 private:
 	void setFullScreen(bool val) noexcept;
 	void loadFrame();
 	void makeKeysDown(const uint8_t* rgba, int w, int h);
 	void renderKeysDown();
+	void sendKey(SDL_Keycode key, bool down);
+	void padEvent(const SDL_Event& e);
 public:
 	CWindowSDL(CVideo& video);
 	~CWindowSDL();
