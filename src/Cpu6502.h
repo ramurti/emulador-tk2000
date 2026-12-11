@@ -78,8 +78,6 @@ private:
 	const byte INT_IRQ{ (1 << 1) };
 
 	// ALU look up tables
-	word m_BCDTableAdd[512];			// addition
-	word m_BCDTableSub[512];			// subtraction
 
 	// Flags bitmask
 	const byte FLAG_C{ (1 << 0) };
