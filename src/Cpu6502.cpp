@@ -24,16 +24,6 @@
 CCpu6502::CCpu6502(CBus& bus) :
 	mBus(bus)
 {
-	for (int i = 0; i < 512; i++) {
-		m_BCDTableAdd[i] = ((i & 0x0F) <= 0x09) ? i : (i + 0x06);
-		m_BCDTableAdd[i] += ((m_BCDTableAdd[i] & 0xf0) <= 0x90) ? 0 : 0x60;
-		if (m_BCDTableAdd[i] > 0x1ff) {
-			m_BCDTableAdd[i] -= 0x100;
-		}
-		m_BCDTableSub[i] = ((i & 0x0f) <= 0x09) ? i : (i - 0x06);
-		m_BCDTableSub[i] -= ((m_BCDTableSub[i] & 0xf0) <= 0x90) ? 0 : 0x60;
-	}
-
 	mBus.addDevice(EDevices::CPU, this);
 }
 
@@ -92,115 +82,51 @@ void CCpu6502::executeOpcode() {
 
 	case 0x69: // ADC #imm
 		operand = eaimm();
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(2);
 		break;
 
 	case 0x6D: // ADC abs
 		operand = readByte(eaabs());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(4);
 		break;
 
 	case 0x65: // ADC zp
 		operand = readByte(eazp());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(3);
 		break;
 
 	case 0x61: // ADC (zp,X)
 		operand = readByte(eazpxind());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(6);
 		break;
 
 	case 0x71: // ADC (zp),Y
 		operandAddr = eazpindy();
 		operand = readByte(operandAddr);
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(5);
 		break;
 
 	case 0x75: // ADC zp,X
 		operandAddr = eazpx();
 		operand = readByte(operandAddr);
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(4);
 		break;
 
 	case 0x7D: // ADC abs,X
 		operand = readByte(eaabsx());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(4);
 		break;
 
 	case 0x79: // ADC abs,Y
 		operand = readByte(eaabsy());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableAdd[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		adc(operand);
 		accCycles(4);
 		break;
 
@@ -364,8 +290,7 @@ void CCpu6502::executeOpcode() {
 		setN(getN());
 		setZ(getZ());
 		setC(getC());
-		setB(true);
-		stackPush(mRegFlags);
+		stackPush(mRegFlags | FLAG_B | 0x20); // B is not a register bit: set in what BRK pushes
 		setI(true);
 		mRegPC.value = readWord(0xFFFE);
 		accCycles(7);
@@ -888,7 +813,7 @@ void CCpu6502::executeOpcode() {
 		setN(getN());
 		setZ(getZ());
 		setC(getC());
-		stackPush(mRegFlags);
+		stackPush(mRegFlags | FLAG_B | 0x20); // PHP always pushes B and bit 5 set
 		accCycles(3);
 		break;
 
@@ -907,7 +832,7 @@ void CCpu6502::executeOpcode() {
 		operandAddr = eaabs();
 		result = readByte(operandAddr) << 1;
 		operand = (result & 0xFF) | (getC() ? 1 : 0);
-		setC((operand & 0x100) != 0);
+		setC((result & 0x100) != 0);
 		setNZ(operand);
 		writeByte(operandAddr, operand);
 		accCycles(6);
@@ -1014,114 +939,50 @@ void CCpu6502::executeOpcode() {
 		break;
 
 	case 0xE9: // SBC #imm
-		operand = 255 - eaimm();
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = eaimm();
+		sbc(operand);
 		accCycles(2);
 		break;
 
 	case 0xED: // SBC abs
-		operand = 255 - readByte(eaabs());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = readByte(eaabs());
+		sbc(operand);
 		accCycles(4);
 		break;
 
 	case 0xE5: // SBC zp
-		operand = 255 - readByte(eazp());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = readByte(eazp());
+		sbc(operand);
 		accCycles(3);
 		break;
 
 	case 0xE1: // SBC (zp,X)
-		operand = 255 - readByte(eazpxind());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = readByte(eazpxind());
+		sbc(operand);
 		accCycles(6);
 		break;
 
 	case 0xF1: // SBC (zp),Y
-		operand = 255 - readByte(eazpindy());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = readByte(eazpindy());
+		sbc(operand);
 		accCycles(5);
 		break;
 
 	case 0xF5: // SBC zp,X
-		operand = 255 - readByte(eazpx());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = readByte(eazpx());
+		sbc(operand);
 		accCycles(4);
 		break;
 
 	case 0xFD: // SBC abs,X
-		operand = 255 - readByte(eaabsx());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = readByte(eaabsx());
+		sbc(operand);
 		accCycles(4);
 		break;
 
 	case 0xF9: // SBC abs,Y
-		operand = 255 - readByte(eaabsy());
-		result = operand + mRegA + (getC() ? 1 : 0);
-		setV(!(((operand ^ mRegA) & 0x80) != 0)
-			&& (((mRegA ^ result) & 0x80) != 0));
-		if (getD()) {
-			result = m_BCDTableSub[result];
-		}
-		setC((result & 0x100) != 0);
-		mRegA = result & 0xFF;
-		setNZ(mRegA);
+		operand = readByte(eaabsy());
+		sbc(operand);
 		accCycles(4);
 		break;
 
@@ -1248,16 +1109,17 @@ void CCpu6502::executeOpcode() {
 		interruptFlags &= ~INT_NMI;
 		stackPush(mRegPC.hi);
 		stackPush(mRegPC.low);
-		stackPush(mRegFlags);
+		stackPush((mRegFlags | 0x20) & ~FLAG_B); // an interrupt pushes B clear
+		setI(true);
 		mRegPC.value = readWord(0xFFFA);
 		accCycles(6);
 	}
-	if ((interruptFlags & INT_IRQ) != 0 && getI()) {
+	if ((interruptFlags & INT_IRQ) != 0 && !getI()) { // taken only when I is clear
 		interruptFlags &= ~INT_IRQ;
 		stackPush(mRegPC.hi);
 		stackPush(mRegPC.low);
-		stackPush(mRegFlags);
-		setI(false);
+		stackPush((mRegFlags | 0x20) & ~FLAG_B);
+		setI(true);
 		mRegPC.value = readWord(0xFFFE);
 		accCycles(6);
 	}
@@ -1266,29 +1128,53 @@ void CCpu6502::executeOpcode() {
 
 /*************************************************************************************************/
 void CCpu6502::adc(const byte operand) {
-	word result = operand + mRegA + (getC() ? 1 : 0);
-	setV(!(((operand ^ mRegA) & 0x80) != 0)
-		&& (((mRegA ^ result) & 0x80) != 0));
-	if (getD()) {
-		result = m_BCDTableAdd[result];
+	const word sum = mRegA + operand + (getC() ? 1 : 0);
+	if (!getD()) {
+		setV(((mRegA ^ sum) & (operand ^ sum) & 0x80) != 0);
+		setC(sum > 0xFF);
+		mRegA = sum & 0xFF;
+		setNZ(mRegA);
+		return;
 	}
-	setC((result & 0x100) != 0);
-	mRegA = result & 0xFF;
-	setNZ(mRegA);
+	// Decimal mode, as the NMOS 6502 does it (Bruce Clark, "Decimal Mode", 6502.org): Z from
+	// the binary sum, N and V from the sum after the low digit is adjusted, C after the high one
+	int lo = (mRegA & 0x0F) + (operand & 0x0F) + (getC() ? 1 : 0);
+	if (lo >= 0x0A) {
+		lo = ((lo + 0x06) & 0x0F) + 0x10;
+	}
+	int r = (mRegA & 0xF0) + (operand & 0xF0) + lo;
+	const int sr = static_cast<signed char>(mRegA & 0xF0) + static_cast<signed char>(operand & 0xF0) + lo;
+	setZ((sum & 0xFF) == 0);
+	setN((r & 0x80) != 0);
+	setV(sr < -128 || sr > 127);
+	if (r >= 0xA0) {
+		r += 0x60;
+	}
+	setC(r >= 0x100);
+	mRegA = r & 0xFF;
 }
 
 /*************************************************************************************************/
 void CCpu6502::sbc(const byte operand) {
-	const byte inverted = 255 - operand;
-	word result = inverted + mRegA + (getC() ? 1 : 0);
-	setV(!(((inverted ^ mRegA) & 0x80) != 0)
-		&& (((mRegA ^ result) & 0x80) != 0));
-	if (getD()) {
-		result = m_BCDTableSub[result];
-	}
-	setC((result & 0x100) != 0);
-	mRegA = result & 0xFF;
+	const byte a = mRegA;
+	const int borrow = getC() ? 0 : 1;
+	const int diff = a - operand - borrow;
+	// N, V, Z and C are the binary ones in both modes on the NMOS 6502
+	setV(((a ^ operand) & (a ^ diff) & 0x80) != 0);
+	setC(diff >= 0);
+	mRegA = diff & 0xFF;
 	setNZ(mRegA);
+	if (getD()) {                       // the digits (Bruce Clark, "Decimal Mode", 6502.org)
+		int lo = (a & 0x0F) - (operand & 0x0F) - borrow;
+		if (lo < 0) {
+			lo = ((lo - 0x06) & 0x0F) - 0x10;
+		}
+		int r = (a & 0xF0) - (operand & 0xF0) + lo;
+		if (r < 0) {
+			r -= 0x60;
+		}
+		mRegA = r & 0xFF;
+	}
 }
 
 /*************************************************************************************************/
